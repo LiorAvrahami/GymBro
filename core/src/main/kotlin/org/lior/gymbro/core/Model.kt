@@ -13,6 +13,10 @@ data class Station(
     val qrValue: String? = null,
     /** The barcode format the scanner reported for [qrValue] (e.g. "QR_CODE"). */
     val qrFormat: String? = null,
+    /** The id (UID, in hex) of the station's NFC tag; null when none is linked. */
+    val nfcId: String? = null,
+    /** What the station's NFC tag holds (its NDEF records as text, see the app's NfcTag); null when nothing or none. */
+    val nfcNdef: String? = null,
     /** How much one step of the machine's weight stack is (kg). */
     val weightIncrement: Double = DEFAULT_INCREMENT,
     /** Photo file names (square JPEGs in the images folder). The first is the station's picture. */
@@ -23,6 +27,7 @@ data class Station(
     val deleted: Boolean = false,
 ) {
     val hasQr: Boolean get() = !qrValue.isNullOrEmpty()
+    val hasNfc: Boolean get() = !nfcId.isNullOrEmpty() || !nfcNdef.isNullOrEmpty()
     val mainImage: String? get() = images.firstOrNull()
 
     companion object {
@@ -41,10 +46,12 @@ data class StationUse(
     val difficulty: Int,
     /** The station's name when the set was done (kept for the history and the diagnostics export). */
     val stationName: String = "",
-    /** How the station page was opened: "qr" (scanned) or "grid" (tapped). */
+    /** How the station page was opened: "qr" (its code scanned), "nfc" (its tag read) or "grid" (tapped). */
     val source: String = "",
     /** When the station page was opened (epoch ms), 0 when unknown. */
     val openedAt: Long = 0,
+    /** When the set was last changed after it was entered (edit / undo), 0 when never. [time] stays as it was. */
+    val editedAt: Long = 0,
 )
 
 data class GymData(
@@ -61,7 +68,11 @@ data class GymData(
 ) {
     fun station(id: String): Station? = stations.firstOrNull { it.id == id }
     fun stationByQr(value: String): Station? = stations.firstOrNull { !it.deleted && it.qrValue == value }
+    fun stationByNfcId(id: String): Station? = stations.firstOrNull { !it.deleted && it.nfcId == id }
+    fun use(id: String): StationUse? = uses.firstOrNull { it.id == id }
     val activeStations: List<Station> get() = stations.filter { !it.deleted }
+    /** The set entered last (the launcher's "edit / undo"). */
+    val lastUse: StationUse? get() = uses.maxByOrNull { it.time }
 
     companion object {
         const val SCHEMA_VERSION = 1

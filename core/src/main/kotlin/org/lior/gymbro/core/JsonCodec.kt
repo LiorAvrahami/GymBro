@@ -42,6 +42,8 @@ object JsonCodec {
         put("name", s.name)
         put("qrValue", s.qrValue ?: JSONObject.NULL)
         put("qrFormat", s.qrFormat ?: JSONObject.NULL)
+        put("nfcId", s.nfcId ?: JSONObject.NULL)
+        put("nfcNdef", s.nfcNdef ?: JSONObject.NULL)
         put("weightIncrement", s.weightIncrement)
         put("images", JSONArray().apply { s.images.forEach { put(it) } })
         put("createdAt", s.createdAt)
@@ -54,6 +56,8 @@ object JsonCodec {
         name = o.optString("name", ""),
         qrValue = optStringOrNull(o, "qrValue"),
         qrFormat = optStringOrNull(o, "qrFormat"),
+        nfcId = optStringOrNull(o, "nfcId"),
+        nfcNdef = optStringOrNull(o, "nfcNdef"),
         weightIncrement = o.optDouble("weightIncrement", Station.DEFAULT_INCREMENT).let { if (it.isNaN() || it <= 0) Station.DEFAULT_INCREMENT else it },
         images = o.optJSONArray("images")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
         createdAt = o.optLong("createdAt", 0),
@@ -71,6 +75,7 @@ object JsonCodec {
         put("stationName", u.stationName)
         put("source", u.source)
         put("openedAt", u.openedAt)
+        put("editedAt", u.editedAt)
     }
 
     fun useFromJson(o: JSONObject): StationUse = StationUse(
@@ -83,6 +88,7 @@ object JsonCodec {
         stationName = o.optString("stationName", ""),
         source = o.optString("source", ""),
         openedAt = o.optLong("openedAt", 0),
+        editedAt = o.optLong("editedAt", 0),
     )
 
     private fun optStringOrNull(o: JSONObject, key: String): String? =

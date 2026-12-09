@@ -17,6 +17,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.lior.gymbro.core.JsonCodec
 import org.lior.gymbro.core.Stats
+import org.lior.gymbro.core.isRandomNfcId
 import java.io.BufferedWriter
 import java.io.File
 import java.io.OutputStreamWriter
@@ -37,6 +38,7 @@ import java.util.Locale
  *             the app's copy and of the folder with its size and time
  *  summary    counts and totals, per station and per day
  *  qrCodes    every station's QR value and format (deleted stations too)
+ *  nfcTags    every station's NFC tag: its id, what it holds, whether its id changes at every tap (deleted stations too)
  *  data       the whole data file, exactly as saved (stations, sets)
  *  images     every photo: its file, the station it belongs to, its place, size, pixels and the JPEG in base64
  *  log        every line of the diagnostics log, oldest first (see [AppLog])
@@ -78,6 +80,13 @@ object Exporter {
                 data.stations.forEach { s ->
                     put(JSONObject().put("stationId", s.id).put("station", s.name).put("deleted", s.deleted)
                         .put("qrValue", s.qrValue ?: JSONObject.NULL).put("qrFormat", s.qrFormat ?: JSONObject.NULL))
+                }
+            }.toString(1))
+            field("nfcTags", JSONArray().apply {
+                data.stations.forEach { s ->
+                    put(JSONObject().put("stationId", s.id).put("station", s.name).put("deleted", s.deleted)
+                        .put("nfcId", s.nfcId ?: JSONObject.NULL).put("nfcNdef", s.nfcNdef ?: JSONObject.NULL)
+                        .put("randomId", isRandomNfcId(s.nfcId)))
                 }
             }.toString(1))
             field("data", JsonCodec.toJson(data).toString(1))
@@ -222,7 +231,11 @@ object Exporter {
             .put("stations", d.activeStations.size)
             .put("deletedStations", d.stations.count { it.deleted })
             .put("stationsWithQr", d.activeStations.count { it.hasQr })
+            .put("stationsWithNfc", d.activeStations.count { it.hasNfc })
             .put("sets", d.uses.size)
+            .put("changedSets", d.uses.count { it.editedAt > 0 })
+            .put("deletedSets", d.deletedUseIds.size)
+            .put("lastSetId", d.lastUse?.id ?: JSONObject.NULL)
             .put("reps", d.uses.sumOf { it.reps })
             .put("volumeKg", d.uses.sumOf { it.reps * it.weight })
             .put("trainingDays", Stats.daily(d.uses, zone).size)

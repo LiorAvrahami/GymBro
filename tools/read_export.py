@@ -1,11 +1,13 @@
 """Reads a GymBro export (the statistics page's "Export all data": GymBro_export_<time>.json) and prints what matters
 for diagnostics: the app and the phone, where the data is kept and whether that works, the stations and their QR
-codes, the sets, the photos, and the log (counts by level and tag, every warning and error, the last lines).
+codes and NFC tags, the sets (changed ones marked), the photos, and the log (counts by level and tag, every warning and
+error, the last lines).
 
     python tools/read_export.py GymBro_export_2026-11-24_221000.json            # the report
     python tools/read_export.py EXPORT.json --images out/                      # also writes the photos to out/
     python tools/read_export.py EXPORT.json --log 300                          # the last 300 log lines
     python tools/read_export.py EXPORT.json --grep scan                        # log lines whose tag or text has "scan"
+    python tools/read_export.py EXPORT.json --grep nfc                         # every NFC tag read, with all its details
 """
 import argparse
 import base64
@@ -44,7 +46,8 @@ def main():
           'updated', app.get('lastUpdateLocal'))
     dev = x.get('device', {})
     print('== phone', dev.get('manufacturer'), dev.get('model'), 'Android', dev.get('android'), '(sdk %s)' % dev.get('sdk'),
-          dev.get('screen'), dev.get('locale'), dev.get('timezone'), 'camera permission:', dev.get('cameraPermission'))
+          dev.get('screen'), dev.get('locale'), dev.get('timezone'), 'camera permission:', dev.get('cameraPermission'),
+          'NFC:', dev.get('nfc', '?'))
     st = x.get('storage', {})
     print('== storage: folder', st.get('folder'), '| reachable:', st.get('folderReachable'), '| last folder write ok:',
           st.get('lastFolderWriteOk'), ts(st.get('lastFolderWriteAt')))
@@ -55,9 +58,11 @@ def main():
     print('   folder permissions:', dev.get('persistedFolderPermissions'))
 
     s = x.get('summary', {})
-    print('== summary: %s stations (%s with QR, %s deleted), %s sets, %s reps, %.0f kg, %s training days, streak %s'
-          % (s.get('stations'), s.get('stationsWithQr'), s.get('deletedStations'), s.get('sets'), s.get('reps'),
-             s.get('volumeKg') or 0, s.get('trainingDays'), s.get('streakDays')))
+    print('== summary: %s stations (%s with QR, %s with NFC, %s deleted), %s sets (%s changed, %s deleted), %s reps, %.0f kg, '
+          '%s training days, streak %s'
+          % (s.get('stations'), s.get('stationsWithQr'), s.get('stationsWithNfc', '?'), s.get('deletedStations'), s.get('sets'),
+             s.get('changedSets', '?'), s.get('deletedSets', '?'), s.get('reps'), s.get('volumeKg') or 0, s.get('trainingDays'),
+             s.get('streakDays')))
     data = x.get('data', {})
     print('   data saved', ts(data.get('savedAt')), '(save #%s), created %s' % (data.get('saveCount'), ts(data.get('createdAt'))))
 
@@ -65,18 +70,23 @@ def main():
     per = {p['id']: p for p in s.get('perStation', [])}
     for st_ in data.get('stations', []):
         p = per.get(st_['id'], {})
-        print('   %-28s %s inc=%s images=%d sets=%s best=%s QR=%s%s' % (
+        print('   %-28s %s inc=%s images=%d sets=%s best=%s QR=%s%s NFC=%s%s' % (
             st_.get('name'), '(deleted)' if st_.get('deleted') else '         ', st_.get('weightIncrement'),
             len(st_.get('images', [])), p.get('sets', 0), p.get('bestWeight', 0), st_.get('qrValue'),
-            ' [%s]' % st_.get('qrFormat') if st_.get('qrFormat') else ''))
+            ' [%s]' % st_.get('qrFormat') if st_.get('qrFormat') else '', st_.get('nfcId'),
+            ' holds %r' % st_['nfcNdef'][:80] if st_.get('nfcNdef') else ''))
 
     uses = data.get('uses', [])
     print('== sets: %d (the last 15)' % len(uses))
     names = {st_['id']: st_.get('name') for st_ in data.get('stations', [])}
     for u in uses[-15:]:
-        print('   %s  %-24s %2s x %-6s diff %-2s via %-4s on page %ss' % (
+        print('   %s  %-24s %2s x %-6s diff %-2s via %-4s on page %ss%s' % (
             ts(u.get('time')), names.get(u.get('stationId'), u.get('stationName')), u.get('reps'), u.get('weight'),
-            u.get('difficulty'), u.get('source'), ((u.get('time') or 0) - (u.get('openedAt') or 0)) // 1000 if u.get('openedAt') else '?'))
+            u.get('difficulty'), u.get('source'), ((u.get('time') or 0) - (u.get('openedAt') or 0)) // 1000 if u.get('openedAt') else '?',
+            '  (changed %s)' % ts(u['editedAt']) if u.get('editedAt') else ''))
+    changed = [u for u in uses if u.get('editedAt')]
+    if changed:
+        print('   changed sets: %d, the last changed %s' % (len(changed), ts(max(u['editedAt'] for u in changed))))
 
     imgs = x.get('images', [])
     print('== photos: %d (%d missing), %.1f MB' % (len(imgs), sum(1 for i in imgs if i.get('missing')),

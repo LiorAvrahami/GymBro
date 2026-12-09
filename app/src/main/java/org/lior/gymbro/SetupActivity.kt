@@ -8,13 +8,12 @@ import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 
 /**
  * Chooses the folder that keeps the user's data (see [Repo]): shown at the first start (and after a reinstall), and
  * from the statistics page or the launcher's warning to choose another one.
  */
-class SetupActivity : AppCompatActivity() {
+class SetupActivity : GymActivity() {
     private lateinit var result: TextView
     private lateinit var cont: Button
 

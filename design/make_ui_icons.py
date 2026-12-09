@@ -33,6 +33,8 @@ ICONS = {
     'ic_share': ('share-2', 2.25, {}),
     'ic_dumbbell': ('dumbbell', 2.0, {}),
     'ic_image_plus': ('image-plus', 2.0, {}),
+    'ic_nfc': ('nfc', 2.25, {}),
+    'ic_history': ('history', 2.25, {}),
 }
 
 ARGS = {'M': 2, 'L': 2, 'H': 1, 'V': 1, 'C': 6, 'S': 4, 'Q': 4, 'T': 2, 'A': 7, 'Z': 0}

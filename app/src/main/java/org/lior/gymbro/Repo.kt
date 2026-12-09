@@ -397,13 +397,34 @@ object Repo {
         }), "QR moved")
     }
 
+    /** Clears an NFC tag from whatever station has it (it is moving to another station). */
+    fun clearNfc(id: String, exceptId: String?) {
+        val changed = data.stations.filter { it.nfcId == id && it.id != exceptId }
+        if (changed.isEmpty()) return
+        AppLog.i(TAG, "NFC tag taken off stations", "nfc" to id, "stations" to changed.map { it.name })
+        save(data.copy(stations = data.stations.map {
+            if (it.nfcId == id && it.id != exceptId) it.copy(nfcId = null, nfcNdef = null, updatedAt = System.currentTimeMillis()) else it
+        }), "NFC tag moved")
+    }
+
     fun addUse(u: StationUse) {
         AppLog.i(TAG, "set saved", "use" to JsonCodec.useToJson(u))
         save(data.copy(uses = data.uses + u), "set saved")
     }
 
+    /** A set changed after it was entered (edit / undo): the same id, its new values and [StationUse.editedAt]. */
+    fun updateUse(u: StationUse) {
+        val before = data.use(u.id)
+        if (before == null) {
+            AppLog.w(TAG, "a changed set is not there any more: not saved", "use" to JsonCodec.useToJson(u))
+            return
+        }
+        AppLog.i(TAG, "set changed", "before" to JsonCodec.useToJson(before), "after" to JsonCodec.useToJson(u))
+        save(data.copy(uses = data.uses.map { if (it.id == u.id) u else it }), "set changed")
+    }
+
     fun deleteUse(id: String) {
-        val u = data.uses.firstOrNull { it.id == id } ?: return
+        val u = data.use(id) ?: return
         AppLog.i(TAG, "set deleted", "use" to JsonCodec.useToJson(u))
         save(data.copy(uses = data.uses.filter { it.id != id }, deletedUseIds = data.deletedUseIds + id), "set deleted")
     }

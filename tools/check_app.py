@@ -41,6 +41,8 @@ for f in glob.glob(RES + '/**/*.xml', recursive=True):
 manifest = open(os.path.join(ROOT, 'app/src/main/AndroidManifest.xml'), encoding='utf-8').read()
 for f in glob.glob(SRC + '/**/*Activity.kt', recursive=True):
     name = os.path.basename(f)[:-3]
+    if re.search(r'\b(open|abstract) class %s\b' % name, open(f, encoding='utf-8').read()):
+        continue   # a base class of the pages (GymActivity), not a page
     if '.%s"' % name not in manifest:
         problems.append('%s is not in the manifest' % name)
 

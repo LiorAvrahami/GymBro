@@ -1,6 +1,6 @@
 # GymBro — Requirements (living notes)
 
-Status: **first version built** (see README.md for how each screen works).
+Status: **built**; NFC and edit / undo added 2026-12-09 (see README.md for how each screen works).
 
 ## Purpose
 1. Track personal gym training and progress over time.
@@ -33,7 +33,23 @@ Status: **first version built** (see README.md for how each screen works).
 - A button that exports **all the user data to one file in Downloads**, for diagnostics: lots of logging, all the
   images and QR values included.
 
+## NFC and edit / undo (user, 2026-12-09)
+- "There's NFC in all of these stations": in the edit-station and new-station pages, holding the phone to the station's
+  NFC reads it and links it to the station; on the launcher, tapping a station's NFC opens it, like scanning its QR code.
+- Only while NFC is turned on. If NFC is off, never ask to turn it on ("if I turned off NFC, then it means I don't really
+  want to use NFC").
+- Undo or edit the last set: a button on the launcher opens the last set entered, to fix a mistake (e.g. a wrong
+  weight) or delete it.
+
 ## Notes / decisions
 - The first message said "after a minute, prompt a screen to select the reps". The layout draft replaced it: opening a
   station shows the page where the reps are entered, and Submit returns to the launcher.
 - Difficulty: 1–10. Weights in kg. Reps/difficulty/weight start at the last set's values on that station.
+- NFC (2026-12-09): a tag is matched by its id. An unlinked tag whose content equals a station's QR code opens that
+  station. Content alone is not trusted otherwise (all the gym's tags may hold one link); only for a tag whose id
+  changes at every tap. On pages other than the launcher and the edit page a tag only gets logged, so that it never
+  opens another app over GymBro. A tag's link is stored with the station and in the export, like the QR values.
+- The station grid's order is unchanged by NFC: stations without a QR code first, as the draft says.
+- Edit / undo (2026-12-09): the launcher's "last set" bar opens the set entered last on the station page; Save keeps
+  the change (the set keeps its time; `editedAt` marks it), the trash button deletes it. Sets in the statistics'
+  history open the same way. When the app's and the folder's copies differ, the later change of a set wins.

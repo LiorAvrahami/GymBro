@@ -16,7 +16,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import org.lior.gymbro.core.DaySummary
@@ -32,9 +31,9 @@ import java.util.Locale
 /**
  * Statistics: the export of all the data (for diagnostics), today / this week / all time, sets per day over the last
  * 30 days, each station's progress (tap a station for its weight over time and its last sets), the history of sets
- * (long-press a set to delete it), and where the data is kept.
+ * (tap a set to change it, long-press to delete it), and where the data is kept.
  */
-class StatsActivity : AppCompatActivity() {
+class StatsActivity : GymActivity() {
     private lateinit var body: LinearLayout
     private val zone: ZoneId = ZoneId.systemDefault()
     private val expanded = mutableSetOf<String>()
@@ -113,7 +112,7 @@ class StatsActivity : AppCompatActivity() {
 
         // ---- history
         title("History")
-        body.addView(small("Long-press a set to delete it."))
+        body.addView(small("Tap a set to change it, long-press to delete it."))
         val recent = data.uses.sortedByDescending { it.time }.take(150)
         if (recent.isEmpty()) body.addView(small("No sets yet. Pick a station on the main page, then Submit."))
         var lastDay: LocalDate? = null
@@ -131,11 +130,16 @@ class StatsActivity : AppCompatActivity() {
             }
             val name = data.station(u.stationId)?.name ?: u.stationName
             val row = TextView(this).apply {
-                text = "${Fmt.time(u.time)}   $name   ${u.reps} × ${fmtWeight(u.weight)} kg   difficulty ${u.difficulty}"
+                text = "${Fmt.time(u.time)}   $name   ${u.reps} × ${fmtWeight(u.weight)} kg   difficulty ${u.difficulty}" +
+                    if (u.editedAt > 0) "   (changed)" else ""
                 setTextColor(ContextCompat.getColor(context, R.color.text))
                 textSize = 15f
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 setBackgroundResource(R.drawable.bg_card)
+                setOnClickListener {
+                    AppLog.i("stats", "set tapped: change it", "id" to u.id)
+                    startActivity(Intent(this@StatsActivity, StationActivity::class.java).putExtra(StationActivity.EXTRA_USE_ID, u.id))
+                }
                 setOnLongClickListener {
                     AppLog.i("stats", "set long-pressed", "id" to u.id)
                     AlertDialog.Builder(this@StatsActivity)

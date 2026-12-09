@@ -37,6 +37,7 @@ class GymApp : Application() {
             "screen" to "${dm.widthPixels}x${dm.heightPixels} @${dm.density}",
             "locale" to Locale.getDefault().toString(),
             "timezone" to TimeZone.getDefault().id,
+            "nfc" to NfcReader.state(this),
             "session" to AppLog.session,
         )
     }

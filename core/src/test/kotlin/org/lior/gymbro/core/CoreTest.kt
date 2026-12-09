@@ -14,14 +14,15 @@ class CoreTest {
 
     private val stations = listOf(
         Station("a", "Arm curl", qrValue = "https://technogym.com/x", qrFormat = "QR_CODE", createdAt = 1),
-        Station("b", "Bench", createdAt = 2, weightIncrement = 2.5, images = listOf("b1.jpg", "b2.jpg")),
+        Station("b", "Bench", createdAt = 2, weightIncrement = 2.5, images = listOf("b1.jpg", "b2.jpg"),
+            nfcId = "04A1B2C3D4E5F6", nfcNdef = "https://gym.example/bench"),
         Station("c", "Old", createdAt = 3, deleted = true),
         Station("d", "Dumbbells", createdAt = 4),
     )
     private val uses = listOf(
         StationUse("u1", "a", t(2026, 11, 23, 18), 10, 30.0, 5, "Arm curl", "qr", t(2026, 11, 23, 17)),
         StationUse("u2", "a", t(2026, 11, 24, 18), 12, 35.0, 7, "Arm curl", "grid"),
-        StationUse("u3", "a", t(2026, 11, 24, 19), 8, 40.0, 9),
+        StationUse("u3", "a", t(2026, 11, 24, 19), 8, 40.0, 9, editedAt = t(2026, 11, 24, 21)),
         StationUse("u4", "b", t(2026, 11, 24, 19), 15, 20.0, 3),
     )
 
@@ -35,8 +36,42 @@ class CoreTest {
         val d = JsonCodec.decode("""{"stations":[{"id":"x","weightIncrement":-1}],"uses":[{"id":"u","stationId":"x"}]}""")
         assertEquals(Station.DEFAULT_INCREMENT, d.stations[0].weightIncrement)
         assertNull(d.stations[0].qrValue)
+        assertNull(d.stations[0].nfcId)
+        assertTrue(!d.stations[0].hasNfc)
         assertEquals(0, d.uses[0].reps)
+        assertEquals(0, d.uses[0].editedAt)
     }
+
+    @Test fun nfcMatching() {
+        // linked by id: the id decides, whatever the tag holds
+        assertEquals(NfcMatch("b", "id"), matchNfc(stations, "04A1B2C3D4E5F6", "anything").short())
+        // a deleted station is never opened
+        val gone = stations.map { if (it.id == "b") it.copy(deleted = true) else it }
+        assertNull(matchNfc(gone, "04A1B2C3D4E5F6", null))
+        // an unlinked tag that holds a station's QR code opens that station
+        assertEquals(NfcMatch("a", "qr"), matchNfc(stations, "04FFFFFFFFFFFF", "https://technogym.com/x").short())
+        // ...also when it is one of the tag's records
+        assertEquals(NfcMatch("a", "qr"), matchNfc(stations, "04FFFFFFFFFFFF", "Arm curl\nhttps://technogym.com/x").short())
+        assertNull(matchNfc(stations, "04FFFFFFFFFFFF", "https://technogym.com/x/other"))
+        // an unlinked tag with a steady id that holds the same as a linked tag is not guessed (the gym's tags may all
+        // hold the same link)
+        assertNull(matchNfc(stations, "04FFFFFFFFFFFF", "https://gym.example/bench"))
+        // a tag whose id changes at every tap: what it holds decides, when one station has it
+        assertTrue(isRandomNfcId("08A1B2C3"))
+        assertTrue(!isRandomNfcId("04A1B2C3D4E5F6"))
+        assertTrue(!isRandomNfcId(null))
+        assertEquals(NfcMatch("b", "ndef"), matchNfc(stations, "08123456", "https://gym.example/bench").short())
+        assertEquals(NfcMatch("b", "ndef"), matchNfc(stations, "", "https://gym.example/bench").short())
+        val two = stations + Station("e", "Row", createdAt = 5, nfcId = "08654321", nfcNdef = "https://gym.example/bench")
+        assertNull(matchNfc(two, "08123456", "https://gym.example/bench"))
+        // nothing to go by
+        assertNull(matchNfc(stations, "04FFFFFFFFFFFF", null))
+        assertNull(matchNfc(stations, null, null))
+    }
+
+    /** A match by station id, for comparing. */
+    private fun NfcMatch?.short(): NfcMatch? = this?.let { NfcMatch(Station(it.station.id, "", createdAt = 0), it.by) }
+    private fun NfcMatch(stationId: String, by: String) = org.lior.gymbro.core.NfcMatch(Station(stationId, "", createdAt = 0), by)
 
     @Test fun launcherOrderPutsCodelessFirst() {
         assertEquals(listOf("b", "d", "a"), launcherOrder(stations).map { it.id })
@@ -82,6 +117,12 @@ class CoreTest {
         assertEquals(0, days.first().sets)
         assertEquals(2, Stats.streak(uses, now, zone))
         assertEquals(4, Stats.total(uses, zone, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)).sets)
+        // the set entered last: the latest by the time it was entered (u3 and u4 have the same time: either)
+        val d = GymData(createdAt = 1, stations = stations, uses = uses + StationUse("u5", "d", t(2026, 11, 24, 22), 10, 5.0, 5))
+        assertEquals("u5", d.lastUse!!.id)
+        assertEquals("u2", d.use("u2")!!.id)
+        assertNull(GymData(createdAt = 1).lastUse)
+        assertEquals("b", d.stationByNfcId("04A1B2C3D4E5F6")!!.id)
     }
 
     @Test fun mergeKeepsEverything() {
@@ -108,5 +149,17 @@ class CoreTest {
         assertTrue(Merge.merge(phone, del).station("d")!!.deleted)
         // different first-use dates: the older is kept
         assertEquals(50, Merge.merge(phone.copy(createdAt = 50), folder).createdAt)
+        // a set changed in one copy (edit / undo): the change is kept, whichever copy comes first
+        val fixed = uses[0].copy(weight = 32.5, editedAt = t(2026, 11, 25, 9))
+        val edited = folder.copy(uses = folder.uses.map { if (it.id == "u1") fixed else it })
+        assertEquals(fixed, Merge.merge(phone, edited).use("u1"))
+        assertEquals(fixed, Merge.merge(edited, phone).use("u1"))
+        assertTrue(!Merge.sameContent(Merge.merge(phone, folder), Merge.merge(phone, edited)))
+        // changed twice: the later change wins
+        val again = fixed.copy(weight = 35.0, editedAt = t(2026, 11, 25, 10))
+        assertEquals(again, Merge.merge(edited, phone.copy(uses = listOf(again))).use("u1"))
+        assertEquals(again, Merge.merge(phone.copy(uses = listOf(again)), edited).use("u1"))
+        // a deleted set stays deleted even if the other copy changed it
+        assertNull(Merge.merge(edited, folder.copy(uses = folder.uses.filter { it.id != "u1" }, deletedUseIds = listOf("u2", "u1"))).use("u1"))
     }
 }

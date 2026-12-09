@@ -10,7 +10,6 @@ import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -28,7 +27,7 @@ import kotlin.math.min
  * in the app's cache) as [EXTRA_PATH]. The square on the screen is exactly what is kept: the middle of the camera's
  * picture.
  */
-class CaptureActivity : AppCompatActivity() {
+class CaptureActivity : GymActivity() {
     private var capture: ImageCapture? = null
     private val exec = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView

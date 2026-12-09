@@ -6,7 +6,8 @@ import kotlin.math.max
  * Two copies of the user's data become one, and nothing is lost: the app keeps a copy in its own files and one in the
  * user's folder, and after a reinstall, a restore from Android's backup or a change of folder the two can differ.
  *  - stations: every station of both; a station in both is the one changed last (a deletion is a change, so it stays);
- *  - sets: every set of both, except the ones deleted in either (their ids are kept in deletedUseIds);
+ *  - sets: every set of both, except the ones deleted in either (their ids are kept in deletedUseIds); a set in both is
+ *    the one changed last (edit / undo: [StationUse.editedAt]);
  *  - the data's age is the older of the two, its last save the newer.
  */
 object Merge {
@@ -18,7 +19,11 @@ object Merge {
         }
         val deleted = (a.deletedUseIds + b.deletedUseIds).toSortedSet()
         val uses = LinkedHashMap<String, StationUse>()
-        for (u in a.uses + b.uses) if (u.id !in deleted && u.id !in uses) uses[u.id] = u
+        for (u in a.uses + b.uses) {
+            if (u.id in deleted) continue
+            val o = uses[u.id]
+            if (o == null || u.editedAt > o.editedAt) uses[u.id] = u
+        }
         return GymData(
             schemaVersion = max(a.schemaVersion, b.schemaVersion),
             createdAt = listOf(a.createdAt, b.createdAt).filter { it > 0 }.minOrNull() ?: max(a.createdAt, b.createdAt),
